@@ -882,19 +882,31 @@ void ChrGrid_Build(s32 *outCount, ChrGridCell *out, s32 *inCount, ChrGridCell *i
             n--;
         }
         for (k = 0; k < Port_CharaCount() && n < 165 - CHRGRID_COLS; k++) {
-            int forms[CHRGRID_FORM_MAX], count = Port_CharaForms(PORT_CHARA_FIRST + k, forms, CHRGRID_FORM_MAX), f;
+            int forms[PORT_CHARA_MAX], count = Port_CharaForms(PORT_CHARA_FIRST + k, forms, PORT_CHARA_MAX), f, from;
             if (count < 0 && !(flags & CHRGRID_NO_FORMS)) {
                 continue; /* a form: under its character's cell */
+            }
+            if (count > 1 && !(flags & CHRGRID_NO_FORMS)) {
+                /* A cell holds CHRGRID_FORM_MAX forms. The forms past those start new cells, each a character of
+                   its own on the roster (its first form is its id, so it has that form's name and chip). */
+                for (from = 0; from < count && n < 165 - CHRGRID_COLS; from += CHRGRID_FORM_MAX) {
+                    int take = count - from < CHRGRID_FORM_MAX ? count - from : CHRGRID_FORM_MAX;
+                    Port_CharaCellLog((int)n, forms[from], take);
+                    memset(&out[n], 0, sizeof(out[n]));
+                    out[n].id = forms[from];
+                    if (take > 1) {
+                        out[n].formCount = take;
+                        for (f = 0; f < take; f++) {
+                            out[n].form[f] = forms[from + f];
+                        }
+                    }
+                    n++;
+                }
+                continue;
             }
             Port_CharaCellLog((int)n, PORT_CHARA_FIRST + (int)k, count < 1 ? 1 : count);
             memset(&out[n], 0, sizeof(out[n]));
             out[n].id = PORT_CHARA_FIRST + k;
-            if (count > 1 && !(flags & CHRGRID_NO_FORMS)) {
-                out[n].formCount = count;
-                for (f = 0; f < count; f++) {
-                    out[n].form[f] = forms[f];
-                }
-            }
             n++;
         }
         if (n != first || *outCount != first) {
